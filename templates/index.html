@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobHunter</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2230; --mut:#667085; --line:#e3e6ec; --acc:#2f5bea; --ok:#12805c; --warn:#b54708; --bad:#b42318; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 24px; display:flex; gap:24px; align-items:center; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; }
+  nav { display:flex; gap:4px; }
+  nav button { background:none; border:0; padding:8px 14px; border-radius:8px; cursor:pointer; font:inherit; color:var(--mut); }
+  nav button.on { background:#eaf0ff; color:var(--acc); font-weight:600; }
+  main { max-width:900px; margin:24px auto; padding:0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  label { display:block; font-size:13px; color:var(--mut); margin:12px 0 4px; }
+  input, textarea, select { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font:inherit; background:#fff; }
+  textarea { min-height:90px; resize:vertical; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  button.b { background:var(--acc); color:#fff; border:0; padding:9px 16px; border-radius:8px; cursor:pointer; font:inherit; }
+  button.b.sec { background:#eef1f6; color:var(--ink); }
+  button.b.ok { background:var(--ok); }
+  button.b.bad { background:#fff; color:var(--bad); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  .muted { color:var(--mut); font-size:13px; }
+  .badge { display:inline-block; min-width:42px; text-align:center; padding:2px 8px; border-radius:99px; font-weight:700; font-size:13px; }
+  .hi { background:#d1fadf; color:var(--ok); } .mid { background:#fef0c7; color:var(--warn); } .lo { background:#fee4e2; color:var(--bad); }
+  .job { display:flex; gap:12px; align-items:flex-start; }
+  .job .main { flex:1; min-width:0; }
+  .job h3 { margin:0; font-size:15px; }
+  .tag { font-size:12px; background:#eef1f6; border-radius:6px; padding:1px 7px; color:var(--mut); }
+  .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#1c2230; color:#fff; padding:10px 18px; border-radius:8px; display:none; z-index:20; max-width:90%; }
+  .toast.err { background:var(--bad); }
+  .hide { display:none; }
+  .links a { margin-right:12px; }
+  a { color:var(--acc); }
+  .draft { border-top:1px dashed var(--line); margin-top:14px; padding-top:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎯 JobHunter</h1>
+  <nav id="nav">
+    <button data-t="profile" class="on">Perfil</button>
+    <button data-t="jobs">Ofertas</button>
+    <button data-t="settings">Ajustes</button>
+  </nav>
+</header>
+<main>
+
+<!-- PERFIL -->
+<section id="t-profile">
+  <div class="card">
+    <h2>1. Tu CV</h2>
+    <input type="file" id="cvfile" accept=".pdf,.txt,.md">
+    <p class="muted" id="cvinfo"></p>
+    <label>Texto del CV (puedes pegarlo o corregirlo aquí)</label>
+    <textarea id="cv_text" style="min-height:140px"></textarea>
+    <div class="actions"><button class="b sec" id="analyze">✨ Autocompletar perfil con IA</button></div>
+  </div>
+  <div class="card">
+    <h2>2. Tu perfil profesional</h2>
+    <div class="row">
+      <div><label>Nombre completo</label><input id="name"></div>
+      <div><label>Título profesional</label><input id="headline"></div>
+    </div>
+    <label>Roles que busco (separados por coma)</label><input id="target_roles" placeholder="Desarrollador backend, Data analyst">
+    <label>Habilidades (separadas por coma)</label><input id="skills" placeholder="Python, SQL, Docker...">
+    <div class="row">
+      <div><label>Ubicación / modalidad</label><input id="location" placeholder="Costa Rica, remoto"></div>
+      <div><label>Pretensión salarial (opcional)</label><input id="salary"></div>
+    </div>
+    <label>Notas para la IA (qué NO quieres, preferencias, tono de las cartas...)</label>
+    <textarea id="notes"></textarea>
+    <div class="actions"><button class="b" id="saveprofile">Guardar perfil</button></div>
+  </div>
+</section>
+
+<!-- OFERTAS -->
+<section id="t-jobs" class="hide">
+  <div class="card">
+    <h2>Buscar ofertas</h2>
+    <div class="row">
+      <input id="query" placeholder="Qué buscar (vacío = tu primer rol del perfil)">
+      <div class="actions" style="margin:0"><button class="b" id="search">🔎 Buscar y evaluar</button></div>
+    </div>
+    <p class="muted" id="searchmsg"></p>
+    <p class="muted">Sitios que no permiten búsqueda automática (ábrelos tú y, si algo te gusta, usa «Agregar oferta manual»):</p>
+    <div class="links" id="links"></div>
+    <div class="actions"><button class="b sec" id="togglemanual">+ Agregar oferta manual</button></div>
+    <div id="manual" class="hide">
+      <div class="row">
+        <div><label>Título</label><input id="m_title"></div>
+        <div><label>Empresa</label><input id="m_company"></div>
+      </div>
+      <div class="row">
+        <div><label>URL de la oferta</label><input id="m_url"></div>
+        <div><label>Correo para postular (si lo hay)</label><input id="m_email"></div>
+      </div>
+      <label>Descripción (pégala completa)</label><textarea id="m_desc"></textarea>
+      <div class="actions"><button class="b" id="addmanual">Evaluar y guardar</button></div>
+    </div>
+  </div>
+  <div class="card" style="padding:12px 18px">
+    <label style="margin:0;display:flex;gap:10px;align-items:center">Mostrar:
+      <select id="filter" style="width:auto">
+        <option value="new">Nuevas (por revisar)</option>
+        <option value="ready">Por aprobar</option>
+        <option value="sent">Enviadas</option>
+        <option value="dismissed">Descartadas</option>
+      </select>
+    </label>
+  </div>
+  <div id="joblist"></div>
+</section>
+
+<!-- AJUSTES -->
+<section id="t-settings" class="hide">
+  <div class="card">
+    <h2>IA (Claude)</h2>
+    <label>API key de Anthropic (se guarda solo en tu computadora)</label><input id="anthropic_key" type="password">
+    <p class="muted">Sin key la app funciona en modo básico (puntaje por palabras clave) pero no redacta cartas.</p>
+  </div>
+  <div class="card">
+    <h2>Correo para enviar postulaciones (SMTP)</h2>
+    <div class="row">
+      <div><label>Servidor</label><input id="smtp_host" placeholder="smtp.gmail.com"></div>
+      <div><label>Puerto</label><input id="smtp_port" placeholder="587"></div>
+    </div>
+    <div class="row">
+      <div><label>Usuario (tu correo)</label><input id="smtp_user"></div>
+      <div><label>Contraseña / clave de aplicación</label><input id="smtp_pass" type="password"></div>
+    </div>
+    <p class="muted">Con Gmail necesitas una «contraseña de aplicación» (cuenta con verificación en 2 pasos).</p>
+  </div>
+  <div class="card">
+    <h2>Fuentes de ofertas</h2>
+    <label><input type="checkbox" id="src_remotive" style="width:auto"> Remotive (remoto, API pública)</label>
+    <label><input type="checkbox" id="src_remoteok" style="width:auto"> RemoteOK (remoto, API pública)</label>
+    <div class="row">
+      <div><label>Adzuna app_id (opcional)</label><input id="adzuna_id"></div>
+      <div><label>Adzuna app_key (opcional)</label><input id="adzuna_key" type="password"></div>
+    </div>
+    <label>País Adzuna (código: us, mx, es, gb...)</label><input id="adzuna_country" placeholder="us">
+    <label>Feeds RSS de empleo (uno por línea)</label><textarea id="rss_feeds"></textarea>
+  </div>
+  <div class="actions"><button class="b" id="savesettings">Guardar ajustes</button></div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(msg, bad) { const t=$('toast'); t.textContent=msg; t.className='toast'+(bad?' err':''); t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', bad?6000:3000); }
+async function api(url, body, method) {
+  const opt = body === undefined ? {} : {method: method||'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)};
+  const r = await fetch(url, opt); const d = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(d.error || 'Error '+r.status);
+  return d;
+}
+async function busy(btn, fn) { btn.disabled = true; try { return await fn(); } catch(e) { toast(e.message, true); } finally { btn.disabled = false; } }
+
+// tabs
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x===b));
+  ['profile','jobs','settings'].forEach(t => $('t-'+t).classList.toggle('hide', t!==b.dataset.t));
+  if (b.dataset.t==='jobs') { loadJobs(); loadLinks(); }
+});
+
+// perfil
+const PF = ['name','headline','target_roles','skills','location','salary','notes','cv_text'];
+async function loadProfile() {
+  const p = await api('/api/profile');
+  PF.forEach(k => $(k).value = p[k] || '');
+  $('cvinfo').textContent = p.cv_name ? `CV cargado: ${p.cv_name}` : 'Aún no has subido tu CV.';
+}
+$('cvfile').onchange = async e => {
+  const fd = new FormData(); fd.append('cv', e.target.files[0]);
+  const r = await fetch('/api/cv', {method:'POST', body: fd}); const d = await r.json();
+  if (!r.ok) return toast(d.error, true);
+  toast('CV leído correctamente'); loadProfile();
+};
+$('analyze').onclick = e => busy(e.target, async () => {
+  await api('/api/profile', {cv_text: $('cv_text').value});
+  const d = await api('/api/profile/analyze', {});
+  ['name','headline','skills','target_roles','location'].forEach(k => { if (d[k] && !$(k).value) $(k).value = d[k]; });
+  toast('Perfil autocompletado. Revísalo y guárdalo.');
+});
+$('saveprofile').onclick = e => busy(e.target, async () => {
+  const body = {}; PF.forEach(k => body[k] = $(k).value);
+  await api('/api/profile', body); toast('Perfil guardado');
+});
+
+// ajustes
+const SF = ['anthropic_key','smtp_host','smtp_port','smtp_user','smtp_pass','adzuna_id','adzuna_key','adzuna_country','rss_feeds'];
+async function loadSettings() {
+  const s = await api('/api/settings');
+  SF.forEach(k => $(k).value = s[k] || '');
+  const src = s.sources || {remotive:true, remoteok:true};
+  $('src_remotive').checked = src.remotive !== false; $('src_remoteok').checked = src.remoteok !== false;
+}
+$('savesettings').onclick = e => busy(e.target, async () => {
+  const body = {sources: {remotive: $('src_remotive').checked, remoteok: $('src_remoteok').checked}};
+  SF.forEach(k => body[k] = $(k).value);
+  await api('/api/settings', body); toast('Ajustes guardados'); loadProfile();
+});
+
+// búsqueda
+async function loadLinks() {
+  const l = await api('/api/links?q=' + encodeURIComponent($('query').value));
+  $('links').innerHTML = l.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)} ↗</a>`).join('') || '<span class="muted">Completa tus roles en el perfil o escribe una búsqueda.</span>';
+}
+$('query').onchange = loadLinks;
+$('search').onclick = e => busy(e.target, async () => {
+  $('searchmsg').textContent = 'Buscando y evaluando con IA... puede tardar un minuto.';
+  const d = await api('/api/search', {query: $('query').value});
+  $('searchmsg').textContent = `${d.found} ofertas encontradas, ${d.new} nuevas.` + (d.errors.length ? ' Avisos: ' + d.errors.join(' | ') : '');
+  $('filter').value = 'new'; loadJobs(); loadLinks();
+});
+$('togglemanual').onclick = () => $('manual').classList.toggle('hide');
+$('addmanual').onclick = e => busy(e.target, async () => {
+  await api('/api/jobs/manual', {title:$('m_title').value, company:$('m_company').value, url:$('m_url').value, apply_email:$('m_email').value, description:$('m_desc').value});
+  ['m_title','m_company','m_url','m_email','m_desc'].forEach(k => $(k).value='');
+  toast('Oferta evaluada y guardada'); $('filter').value='new'; loadJobs();
+});
+
+// ofertas
+$('filter').onchange = loadJobs;
+async function loadJobs() {
+  const jobs = await api('/api/jobs?status=' + $('filter').value);
+  const st = $('filter').value;
+  $('joblist').innerHTML = jobs.length ? jobs.map(j => jobCard(j, st)).join('') : '<p class="muted">No hay ofertas en esta lista.</p>';
+}
+function jobCard(j, st) {
+  const cls = j.score >= 70 ? 'hi' : j.score >= 45 ? 'mid' : 'lo';
+  const draft = st === 'ready' ? `
+    <div class="draft">
+      <label>Correo del destinatario</label><input id="to-${j.id}" value="${esc(j.apply_email)}" placeholder="reclutador@empresa.com">
+      <label>Asunto</label><input id="sub-${j.id}" value="${esc(j.subject)}">
+      <label>Propuesta (edítala como quieras)</label><textarea id="let-${j.id}" style="min-height:220px">${esc(j.letter)}</textarea>
+      <div class="actions">
+        <button class="b ok" onclick="sendJob(${j.id}, this)">✅ Aprobar y enviar por correo</button>
+        <button class="b sec" onclick="manualSend(${j.id})">Copiar carta y abrir oferta</button>
+        <button class="b sec" onclick="markSent(${j.id})">Ya la envié yo</button>
+        <button class="b sec" onclick="saveDraft(${j.id}, this)">Guardar cambios</button>
+      </div>
+    </div>` : '';
+  const actions = st === 'new' ? `
+    <div class="actions">
+      <button class="b" onclick="draftJob(${j.id}, this)">✍️ Preparar propuesta</button>
+      <button class="b bad" onclick="dismissJob(${j.id})">Descartar</button>
+    </div>` : (st === 'ready' ? `<div class="actions"><button class="b bad" onclick="dismissJob(${j.id})">Descartar</button></div>` : '');
+  return `<div class="card"><div class="job">
+    <span class="badge ${cls}">${j.score}</span>
+    <div class="main">
+      <h3>${esc(j.title)}</h3>
+      <div class="muted">${esc(j.company)} ${j.location ? '· ' + esc(j.location) : ''} <span class="tag">${esc(j.source)}</span>${j.apply_email ? ' <span class="tag">tiene correo</span>' : ''}</div>
+      <p style="margin:8px 0 0">${esc(j.reason)}</p>
+      ${j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener" class="muted">Ver oferta ↗</a>` : ''}
+      ${actions}${draft}
+    </div></div></div>`;
+}
+async function draftJob(id, btn) { await busy(btn, async () => { await api(`/api/jobs/${id}/draft`, {}); toast('Propuesta lista: revísala en «Por aprobar»'); loadJobs(); }); }
+async function dismissJob(id) { await api(`/api/jobs/${id}/dismiss`, {}); loadJobs(); }
+function draftBody(id) { return {letter: $('let-'+id).value, subject: $('sub-'+id).value, apply_email: $('to-'+id).value}; }
+async function saveDraft(id, btn) { await busy(btn, async () => { await api(`/api/jobs/${id}/save`, draftBody(id)); toast('Guardado'); }); }
+async function sendJob(id, btn) {
+  const b = draftBody(id);
+  if (!b.apply_email.includes('@')) return toast('Escribe el correo del destinatario.', true);
+  if (!confirm(`¿Enviar esta postulación a ${b.apply_email}?\nSe adjuntará tu CV. Esta acción no se puede deshacer.`)) return;
+  await busy(btn, async () => { await api(`/api/jobs/${id}/send`, {...b, approved: true}); toast('Postulación enviada ✅'); loadJobs(); });
+}
+async function manualSend(id) {
+  const b = draftBody(id);
+  try { await navigator.clipboard.writeText(b.letter); toast('Carta copiada. Pégala en el formulario de la oferta.'); } catch { toast('No pude copiar; selecciona el texto manualmente.', true); }
+  const link = document.querySelector(`#let-${id}`).closest('.main').querySelector('a[target]');
+  if (link) window.open(link.href, '_blank', 'noopener');
+}
+async function markSent(id) { if (confirm('¿Marcar como enviada?')) { await api(`/api/jobs/${id}/mark_sent`, {}); loadJobs(); } }
+
+loadProfile(); loadSettings();
+</script>
+</body>
+</html>
